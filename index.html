@@ -1,217 +1,733 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-HK">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>每日新聞速覽</title>
-  <style>
-    :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --text: #1e293b;
-      --sub: #64748b;
-      --primary: #2563eb;
-      --highlight: #fef08a;
-      --border: #e2e8f0;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
-    header { background: var(--card); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); padding: 12px 16px; }
-    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    h1 { font-size: 18px; font-weight: 700; }
-    .btn-group { display: flex; gap: 6px; }
-    button { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
-    .tabs button { flex: 1; padding: 8px; font-size: 14px; }
-    .sub-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-    .sub-tabs button { white-space: nowrap; border-radius: 16px; padding: 4px 12px; }
-    .status { font-size: 11px; color: var(--sub); padding: 8px 16px 0; display: flex; justify-content: space-between; }
-    .container { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
-    .card { background: var(--card); border-radius: 12px; padding: 14px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
-    .card-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 6px; }
-    .badge { background: #eff6ff; color: var(--primary); padding: 2px 6px; border-radius: 4px; font-weight: 600; }
-    .card-title { font-size: 15px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; }
-    .card-desc { font-size: 13px; color: #475569; line-height: 1.5; }
-    .hide-desc .card-desc { display: none; }
-    mark { background: var(--highlight); color: #000; padding: 0 2px; border-radius: 3px; font-weight: 600; }
-    .no-hl mark { background: transparent; font-weight: inherit; padding: 0; }
-    .loading { text-align: center; padding: 40px 20px; color: var(--sub); font-size: 14px; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="每日新聞速覽">
+    <title>每日新聞速覽 | 香港 & 全球焦點</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Noto Sans TC & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 重點關鍵字高亮效果 */
+        .kw-highlight {
+            background: linear-gradient(120deg, #fef08a 0%, #fde047 100%);
+            color: #854d0e;
+            font-weight: 700;
+            padding: 0.05rem 0.3rem;
+            border-radius: 0.25rem;
+            box-decoration-break: clone;
+            -webkit-box-decoration-break: clone;
+            transition: all 0.2s ease;
+        }
+
+        .highlights-off .kw-highlight {
+            background: transparent;
+            color: inherit;
+            font-weight: inherit;
+            padding: 0;
+        }
+
+        .news-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .news-card:active {
+            transform: scale(0.99);
+        }
+    </style>
 </head>
-<body>
-  <header>
-    <div class="top-row">
-      <h1>📰 每日新聞速覽</h1>
-      <div class="btn-group">
-        <button id="hlBtn" class="active" onclick="toggleHighlight()">重點標示: 開</button>
-        <button id="modeBtn" onclick="toggleMode()">精簡標題</button>
-        <button onclick="loadAllNews()">🔄 更新</button>
-      </div>
-    </div>
-    <div class="tabs">
-      <button id="tab-hk" class="active" onclick="switchRegion('hk')">🇭🇰 香港新聞</button>
-      <button id="tab-global" onclick="switchRegion('global')">🌍 全球新聞 (不包港)</button>
-    </div>
-    <div class="sub-tabs" id="catTabs"></div>
-  </header>
+<body class="text-slate-800 antialiased pb-24">
 
-  <div class="status">
-    <span id="statusText">正在載入最新新聞...</span>
-    <span id="countText"></span>
-  </div>
+    <!-- 頂部固定導航列 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-3xl mx-auto px-4 pt-3 pb-2">
+            <!-- 標題列與控制按鈕 -->
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                        <i data-lucide="newspaper" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-tight">每日新聞速覽</h1>
+                        <p id="headerSubtitle" class="text-[11px] text-slate-500 font-medium">正在連線抓取最新資訊...</p>
+                    </div>
+                </div>
 
-  <div class="container" id="newsList">
-    <div class="loading">正在即時抓取最新新聞資料，請稍候...</div>
-  </div>
+                <div class="flex items-center gap-1.5">
+                    <!-- 即時更新按鈕 -->
+                    <button id="refreshBtn" onclick="fetchAllLiveNews()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition">
+                        <i data-lucide="refresh-cw" id="refreshIcon" class="w-3.5 h-3.5"></i>
+                        <span>更新</span>
+                    </button>
+                    <!-- 加到手機主畫面按鈕 -->
+                    <button onclick="openInstallModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+                        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-blue-600"></i>
+                        <span>加到桌面</span>
+                    </button>
+                </div>
+            </div>
 
-  <script>
-    const FEEDS = {
-      hk: [
-        { cat: '港聞', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml' },
-        { cat: '時事', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_cgreaterchina.xml' },
-        { cat: '財經', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_cfinance.xml' }
-      ],
-      global: [
-        { cat: '國際要聞', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
-        { cat: '全球財經', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
-        { cat: '全球娛樂', url: 'https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml' }
-      ]
-    };
+            <!-- 地區切換器 (香港新聞 vs 全球新聞 vs 我的收藏) -->
+            <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl mb-2.5">
+                <button id="tab-hk" onclick="switchRegion('hk')" class="region-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-blue-600 shadow-sm">
+                    <span>🇭🇰 香港新聞</span>
+                    <span id="count-hk" class="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700">0</span>
+                </button>
+                <button id="tab-global" onclick="switchRegion('global')" class="region-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+                    <span>🌍 全球新聞</span>
+                    <span id="count-global" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600">0</span>
+                </button>
+                <button id="tab-saved" onclick="switchRegion('saved')" class="region-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+                    <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+                    <span>已收藏</span>
+                    <span id="count-saved" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600">0</span>
+                </button>
+            </div>
 
-    const KEYWORDS = [
-      '港府', '特首', '立法會', '警方', '拘捕', '加息', '減息', '恒指', '樓市', '鐵路', '醫院', '人工智能', 'AI',
-      '美國', '中國', '日本', '英國', '歐盟', '聯儲局', '總統', '選舉', '關稅', '經濟', '科技', 'Trump', 'China',
-      'US', 'UK', 'AI', 'Fed', 'rate', 'election', 'war', 'economy', 'market', 'bank'
-    ];
+            <!-- 搜尋欄與閱讀輔助開關 -->
+            <div class="flex flex-col sm:flex-row gap-2 mb-2">
+                <!-- 搜尋框 -->
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" oninput="handleSearch(this.value)" placeholder="搜尋關鍵字、人物或機構..." 
+                        class="w-full pl-9 pr-8 py-1.5 bg-slate-100 border border-transparent focus:border-blue-500 focus:bg-white rounded-lg text-sm outline-none transition">
+                    <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x-circle" class="w-4 h-4"></i>
+                    </button>
+                </div>
 
-    let newsData = { hk: [], global: [] };
-    let currentRegion = 'hk';
-    let currentCat = '全部';
-    let highlightOn = true;
-    let compactMode = false;
+                <!-- 閱讀輔助控制鈕 -->
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                    <!-- 重點高亮開關 -->
+                    <button id="toggleHighlightBtn" onclick="toggleHighlight()" class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 transition">
+                        <i data-lucide="highlighter" class="w-3.5 h-3.5 text-amber-600"></i>
+                        <span>重點標示：開</span>
+                    </button>
 
-    function highlightText(text) {
-      if (!text) return '';
-      let escaped = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const numRegex = /(\d+(?:\.\d+)?(?:%|厘|億|萬|元|港元|美元|年|人|宗|場|次|km|million|billion))/gi;
-      escaped = escaped.replace(numRegex, '<mark>$1</mark>');
-      KEYWORDS.forEach(kw => {
-        const reg = new RegExp(`(${kw})`, 'gi');
-        escaped = escaped.replace(reg, '<mark>$1</mark>');
-      });
-      return escaped;
-    }
+                    <!-- 精簡/詳細模式切換 -->
+                    <button id="toggleCompactBtn" onclick="toggleCompactMode()" class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+                        <i data-lucide="align-left" class="w-3.5 h-3.5 text-blue-600"></i>
+                        <span>詳細摘要</span>
+                    </button>
+                </div>
+            </div>
 
-    function cleanSummary(html) {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = html || '';
-      let txt = (tmp.textContent || tmp.innerText || '').trim();
-      return txt.length > 90 ? txt.slice(0, 90) + '...' : txt;
-    }
-
-    async function fetchFeed(feedObj, isGlobal) {
-      const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedObj.url)}`;
-      try {
-        const res = await fetch(api);
-        const data = await res.json();
-        if (data.status !== 'ok') return [];
-        return data.items
-          .filter(item => {
-            if (!isGlobal) return true;
-            const combined = (item.title + ' ' + item.description).toLowerCase();
-            return !combined.includes('hong kong') && !combined.includes('香港');
-          })
-          .slice(0, 12)
-          .map(item => ({
-            cat: feedObj.cat,
-            title: item.title,
-            desc: cleanSummary(item.description),
-            time: item.pubDate ? item.pubDate.slice(5, 16) : '',
-            link: item.link
-          }));
-      } catch (e) {
-        return [];
-      }
-    }
-
-    async function loadAllNews() {
-      document.getElementById('statusText').textContent = '更新中...';
-      document.getElementById('newsList').innerHTML = '<div class="loading">正在即時抓取最新新聞...</div>';
-
-      const hkPromises = FEEDS.hk.map(f => fetchFeed(f, false));
-      const glPromises = FEEDS.global.map(f => fetchFeed(f, true));
-
-      const [hkRes, glRes] = await Promise.all([Promise.all(hkPromises), Promise.all(glPromises)]);
-      newsData.hk = hkRes.flat();
-      newsData.global = glRes.flat();
-
-      const now = new Date();
-      document.getElementById('statusText').textContent = `最後更新：${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
-      renderSubTabs();
-      renderList();
-    }
-
-    function switchRegion(region) {
-      currentRegion = region;
-      currentCat = '全部';
-      document.getElementById('tab-hk').classList.toggle('active', region === 'hk');
-      document.getElementById('tab-global').classList.toggle('active', region === 'global');
-      renderSubTabs();
-      renderList();
-    }
-
-    function renderSubTabs() {
-      const cats = ['全部', ...FEEDS[currentRegion].map(f => f.cat)];
-      document.getElementById('catTabs').innerHTML = cats.map(c =>
-        `<button class="${c === currentCat ? 'active' : ''}" onclick="selectCat('${c}')">${c}</button>`
-      ).join('');
-    }
-
-    function selectCat(cat) {
-      currentCat = cat;
-      renderSubTabs();
-      renderList();
-    }
-
-    function toggleHighlight() {
-      highlightOn = !highlightOn;
-      const btn = document.getElementById('hlBtn');
-      btn.textContent = `重點標示: ${highlightOn ? '開' : '關'}`;
-      btn.classList.toggle('active', highlightOn);
-      document.body.classList.toggle('no-hl', !highlightOn);
-    }
-
-    function toggleMode() {
-      compactMode = !compactMode;
-      const btn = document.getElementById('modeBtn');
-      btn.textContent = compactMode ? '詳細摘要' : '精簡標題';
-      btn.classList.toggle('active', compactMode);
-      document.body.classList.toggle('hide-desc', compactMode);
-    }
-
-    function renderList() {
-      const list = newsData[currentRegion].filter(item => currentCat === '全部' || item.cat === currentCat);
-      document.getElementById('countText').textContent = `共 ${list.length} 則`;
-      if (list.length === 0) {
-        document.getElementById('newsList').innerHTML = '<div class="loading">暫時未能取得資料，請稍後按右上角「更新」。</div>';
-        return;
-      }
-      document.getElementById('newsList').innerHTML = list.map(item => `
-        <div class="card" onclick="window.open('${item.link}', '_blank')">
-          <div class="card-meta">
-            <span class="badge">${item.cat}</span>
-            <span>${item.time}</span>
-          </div>
-          <div class="card-title">${highlightText(item.title)}</div>
-          <div class="card-desc">${highlightText(item.desc)}</div>
+            <!-- 分類篩選標籤列 (橫向滾動) -->
+            <div id="categoryFilters" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
         </div>
-      `).join('');
-    }
+    </header>
 
-    loadAllNews();
-  </script>
+    <!-- 主內容區 -->
+    <main class="max-w-3xl mx-auto px-4 pt-4">
+        <!-- 狀態提示條 -->
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-3 px-1">
+            <span id="statusSummary">正在載入最新新聞...</span>
+            <span class="flex items-center gap-1 text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60">
+                <i data-lucide="sparkles" class="w-3 h-3"></i> 黃底為重點字眼
+            </span>
+        </div>
+
+        <!-- 載入動畫骨架屏 -->
+        <div id="loadingState" class="space-y-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 animate-pulse">
+                <div class="h-3 bg-slate-200 rounded w-1/4 mb-3"></div>
+                <div class="h-4 bg-slate-200 rounded w-3/4 mb-2"></div>
+                <div class="h-3 bg-slate-100 rounded w-full mb-1"></div>
+                <div class="h-3 bg-slate-100 rounded w-2/3"></div>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 animate-pulse">
+                <div class="h-3 bg-slate-200 rounded w-1/3 mb-3"></div>
+                <div class="h-4 bg-slate-200 rounded w-5/6 mb-2"></div>
+                <div class="h-3 bg-slate-100 rounded w-full mb-1"></div>
+                <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+            </div>
+        </div>
+
+        <!-- 新聞卡片列表容器 -->
+        <div id="newsContainer" class="space-y-3 hidden"></div>
+
+        <!-- 空狀態提示 -->
+        <div id="emptyState" class="hidden text-center py-16 px-4">
+            <div class="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
+                <i data-lucide="inbox" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-700 mb-1">暫時搵唔到相關新聞</h3>
+            <p class="text-xs text-slate-500 mb-4">試下切換其他分類、清除搜尋關鍵字，或按右上角「更新」重新抓取</p>
+            <button onclick="resetFilters()" class="px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition">
+                重設所有篩選
+            </button>
+        </div>
+    </main>
+
+    <!-- 底部快速回到頂部按鈕 -->
+    <button id="scrollTopBtn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="fixed bottom-6 right-5 z-20 hidden w-11 h-11 rounded-full bg-slate-900/90 text-white shadow-lg flex items-center justify-center hover:bg-slate-800 transition">
+        <i data-lucide="arrow-up" class="w-5 h-5"></i>
+    </button>
+
+    <!-- 加到手機主畫面教學 Modal -->
+    <div id="installModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl transform transition-all">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">點樣變身成手機 App Icon？</h3>
+                </div>
+                <button onclick="closeInstallModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+                只需兩個步驟，就可以將呢個即時新聞閱讀器加到你手機主畫面，以後每日點擊桌面 Icon 就會自動抓最新港聞同全球重點：
+            </p>
+
+            <div class="space-y-3 mb-5">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="text-xs font-bold text-slate-800 mb-1 flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 bg-slate-800 text-white rounded text-[10px]">iPhone (Safari)</span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        1. 點擊瀏覽器底部正中間嘅 <span class="font-bold text-blue-600">「分享」按鈕 (方格向上箭咀)</span><br>
+                        2. 向下滑動並選擇 <span class="font-bold text-slate-900">「加入主畫面」</span>，按右上角「新增」即完成！
+                    </p>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="text-xs font-bold text-slate-800 mb-1 flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 bg-emerald-700 text-white rounded text-[10px]">Android (Chrome)</span>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        1. 點擊瀏覽器右上角嘅 <span class="font-bold text-blue-600">「⋮」選單圖示</span><br>
+                        2. 選擇 <span class="font-bold text-slate-900">「加到主畫面」</span> 或「安裝應用程式」即可！
+                    </p>
+                </div>
+            </div>
+
+            <button onclick="closeInstallModal()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition">
+                明白晒，立即開始閱讀
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript 邏輯與即時爬蟲引擎 -->
+    <script>
+        // ==========================================
+        // 1. 即時 RSS 新聞源設定 (每類抓取至少 10 則)
+        // ==========================================
+        const LIVE_FEEDS = [
+            // 香港新聞
+            { region: 'hk', category: '港聞', source: '香港電台 RTHK', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml' },
+            { region: 'hk', category: '時事', source: 'RTHK 兩岸/財經', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_cgreaterchina.xml' },
+            { region: 'hk', category: '娛樂', source: 'Yahoo 娛樂圈', url: 'https://hk.news.yahoo.com/rss/entertainment' },
+
+            // 全球新聞 (自動過濾走香港相關報導)
+            { region: 'global', category: '國際要聞', source: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+            { region: 'global', category: '時事', source: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
+            { region: 'global', category: '娛樂', source: 'BBC Entertainment', url: 'https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml' }
+        ];
+
+        // 重點實體詞庫 (自動偵測並提取作 Highlight 與關鍵字膠囊)
+        const ENTITY_DICT = [
+            '港府', '特首', '李家超', '立法會', '警方', '拘捕', '加息', '減息', '恒指', '樓市', '鐵路', '港鐵', '醫院', '醫管局',
+            '天文台', '人工智能', 'AI', '金管局', '財政司', '預算案', '八達通', '演唱會', '電影', 'Netflix', 'TVB', 'ViuTV',
+            '美國', '中國', '日本', '韓國', '英國', '歐盟', '聯儲局', '總統', '特朗普', '選舉', '關稅', '經濟', '科技', '芯片', '晶片',
+            'Apple', 'NVIDIA', 'Tesla', 'Google', 'Microsoft', 'Trump', 'China', 'US', 'UK', 'EU', 'Fed', 'rate', 'inflation',
+            'election', 'war', 'economy', 'market', 'bank', 'oil', 'gold', 'film', 'music', 'award'
+        ];
+
+        // ==========================================
+        // 2. 應用程式狀態管理
+        // ==========================================
+        let LIVE_NEWS_DATA = [];
+        let state = {
+            region: 'hk',          // 'hk' | 'global' | 'saved'
+            category: '全部',
+            searchQuery: '',
+            highlightEnabled: true,
+            compactMode: false,
+            savedItems: JSON.parse(localStorage.getItem('daily_news_saved_objects') || '[]')
+        };
+
+        // ==========================================
+        // 3. 自動關鍵字提取與高亮引擎
+        // ==========================================
+        function extractKeywords(title, summary) {
+            const combined = `${title} ${summary}`;
+            const found = new Set();
+
+            // 1. 提取數字+單位 (例如：26場、0.25厘、100億、35%、2026年)
+            const numMatches = combined.match(/\d+(?:\.\d+)?(?:%|厘|億|萬|元|港元|美元|日圓|英鎊|歐元|年|月|日|人|宗|場|次|公里|小時|分鐘|million|billion|percent)/gi);
+            if (numMatches) {
+                numMatches.slice(0, 2).forEach(m => found.add(m));
+            }
+
+            // 2. 提取《書名/劇名/戲名》或「引號重點」
+            const quoteMatches = combined.match(/[《「]([^》」]{2,12})[》」]/g);
+            if (quoteMatches) {
+                quoteMatches.slice(0, 2).forEach(m => found.add(m));
+            }
+
+            // 3. 比對重點詞庫
+            ENTITY_DICT.forEach(word => {
+                if (found.size >= 4) return;
+                const regex = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+                const match = combined.match(regex);
+                if (match) {
+                    found.add(match[0]);
+                }
+            });
+
+            return Array.from(found).slice(0, 4);
+        }
+
+        function cleanHtmlText(htmlStr) {
+            const div = document.createElement('div');
+            div.innerHTML = htmlStr || '';
+            let text = (div.textContent || div.innerText || '').replace(/\s+/g, ' ').trim();
+            // 精簡長度，避免長篇大論
+            return text.length > 115 ? text.slice(0, 115) + '...' : text;
+        }
+
+        function formatRelativeTime(pubDateStr) {
+            if (!pubDateStr) return '今日最新';
+            const pub = new Date(pubDateStr);
+            if (isNaN(pub.getTime())) return pubDateStr.slice(5, 16);
+            const now = new Date();
+            const diffMins = Math.floor((now - pub) / 60000);
+            if (diffMins < 1) return '剛剛';
+            if (diffMins < 60) return `${diffMins} 分鐘前`;
+            const diffHours = Math.floor(diffMins / 60);
+            if (diffHours < 24) return `${diffHours} 小時前`;
+            return `${pub.getMonth() + 1}月${pub.getDate()}日`;
+        }
+
+        // ==========================================
+        // 4. 即時爬蟲抓取流程
+        // ==========================================
+        async function fetchSingleFeed(feed) {
+            const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`;
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                if (data.status !== 'ok' || !Array.isArray(data.items)) return [];
+
+                return data.items
+                    .filter(item => {
+                        // 全球新聞自動排除香港相關報導
+                        if (feed.region === 'global') {
+                            const text = `${item.title} ${item.description}`.toLowerCase();
+                            if (text.includes('hong kong') || text.includes('香港')) return false;
+                        }
+                        return true;
+                    })
+                    .slice(0, 12) // 每類抓取最多 12 則確保至少 10 則
+                    .map((item, idx) => {
+                        const cleanTitle = cleanHtmlText(item.title);
+                        const cleanDesc = cleanHtmlText(item.description);
+                        const keywords = extractKeywords(cleanTitle, cleanDesc);
+                        return {
+                            id: `${feed.region}-${feed.category}-${idx}-${btoa(unescape(encodeURIComponent(item.link || cleanTitle))).slice(0, 10)}`,
+                            region: feed.region,
+                            category: feed.category,
+                            source: feed.source,
+                            time: formatRelativeTime(item.pubDate),
+                            title: cleanTitle,
+                            summary: cleanDesc || '點擊卡片閱讀完整新聞報導內容。',
+                            link: item.link,
+                            keywords: keywords
+                        };
+                    });
+            } catch (err) {
+                console.warn('Feed fetch failed:', feed.url, err);
+                return [];
+            }
+        }
+
+        async function fetchAllLiveNews() {
+            const refreshIcon = document.getElementById('refreshIcon');
+            const loadingState = document.getElementById('loadingState');
+            const newsContainer = document.getElementById('newsContainer');
+            const emptyState = document.getElementById('emptyState');
+
+            refreshIcon.classList.add('animate-spin');
+            loadingState.classList.remove('hidden');
+            newsContainer.classList.add('hidden');
+            emptyState.classList.add('hidden');
+            document.getElementById('statusSummary').textContent = '正在即時抓取最新香港及全球新聞...';
+
+            const results = await Promise.all(LIVE_FEEDS.map(f => fetchSingleFeed(f)));
+            LIVE_NEWS_DATA = results.flat();
+
+            // 更新日期與最後更新時間
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            document.getElementById('headerSubtitle').textContent = `${dateStr} • 更新於 ${timeStr}`;
+
+            // 更新頂部數量徽章
+            const hkCount = LIVE_NEWS_DATA.filter(i => i.region === 'hk').length;
+            const globalCount = LIVE_NEWS_DATA.filter(i => i.region === 'global').length;
+            document.getElementById('count-hk').textContent = hkCount;
+            document.getElementById('count-global').textContent = globalCount;
+            updateSavedCount();
+
+            refreshIcon.classList.remove('animate-spin');
+            loadingState.classList.add('hidden');
+            newsContainer.classList.remove('hidden');
+
+            renderCategoryPills();
+            renderNews();
+        }
+
+        // ==========================================
+        // 5. 初始化與事件處理
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            fetchAllLiveNews();
+
+            window.addEventListener('scroll', () => {
+                const btn = document.getElementById('scrollTopBtn');
+                if (window.scrollY > 300) {
+                    btn.classList.remove('hidden');
+                } else {
+                    btn.classList.add('hidden');
+                }
+            });
+        });
+
+        function switchRegion(region) {
+            state.region = region;
+            state.category = '全部';
+
+            document.querySelectorAll('.region-tab').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-blue-600', 'shadow-sm');
+                btn.classList.add('text-slate-600', 'hover:text-slate-900');
+                const badge = btn.querySelector('span:last-child');
+                if (badge) {
+                    badge.classList.remove('bg-blue-100', 'text-blue-700');
+                    badge.classList.add('bg-slate-200', 'text-slate-600');
+                }
+            });
+
+            const activeTab = document.getElementById(`tab-${region}`);
+            activeTab.classList.remove('text-slate-600', 'hover:text-slate-900');
+            activeTab.classList.add('bg-white', 'text-blue-600', 'shadow-sm');
+            const activeBadge = activeTab.querySelector('span:last-child');
+            if (activeBadge) {
+                activeBadge.classList.remove('bg-slate-200', 'text-slate-600');
+                activeBadge.classList.add('bg-blue-100', 'text-blue-700');
+            }
+
+            renderCategoryPills();
+            renderNews();
+        }
+
+        function renderCategoryPills() {
+            const container = document.getElementById('categoryFilters');
+            const sourceList = state.region === 'saved' 
+                ? state.savedItems 
+                : LIVE_NEWS_DATA.filter(i => i.region === state.region);
+
+            const countByCat = (cat) => sourceList.filter(i => i.category === cat).length;
+            let categories = [];
+
+            if (state.region === 'hk') {
+                categories = [
+                    { id: '全部', label: `全部 (${sourceList.length})` },
+                    { id: '港聞', label: `🏙️ 港聞 (${countByCat('港聞')})` },
+                    { id: '時事', label: `📈 時事 (${countByCat('時事')})` },
+                    { id: '娛樂', label: `🎬 娛樂 (${countByCat('娛樂')})` }
+                ];
+            } else if (state.region === 'global') {
+                categories = [
+                    { id: '全部', label: `全部 (${sourceList.length})` },
+                    { id: '國際要聞', label: `🌐 國際要聞 (${countByCat('國際要聞')})` },
+                    { id: '時事', label: `💹 全球時事 (${countByCat('時事')})` },
+                    { id: '娛樂', label: `🎭 國際娛樂 (${countByCat('娛樂')})` }
+                ];
+            } else {
+                categories = [
+                    { id: '全部', label: `全部收藏 (${sourceList.length})` },
+                    { id: '港聞', label: '港聞' },
+                    { id: '國際要聞', label: '國際要聞' },
+                    { id: '時事', label: '時事' },
+                    { id: '娛樂', label: '娛樂' }
+                ];
+            }
+
+            container.innerHTML = categories.map(cat => {
+                const isActive = state.category === cat.id;
+                const activeClasses = isActive 
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm' 
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                return `
+                    <button onclick="selectCategory('${cat.id}')" 
+                        class="whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-bold border transition ${activeClasses}">
+                        ${cat.label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(catId) {
+            state.category = catId;
+            renderCategoryPills();
+            renderNews();
+        }
+
+        function handleSearch(val) {
+            state.searchQuery = val.trim().toLowerCase();
+            const clearBtn = document.getElementById('clearSearchBtn');
+            if (state.searchQuery.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderNews();
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            handleSearch('');
+        }
+
+        function resetFilters() {
+            state.category = '全部';
+            clearSearch();
+            renderCategoryPills();
+            renderNews();
+        }
+
+        function toggleHighlight() {
+            state.highlightEnabled = !state.highlightEnabled;
+            const btn = document.getElementById('toggleHighlightBtn');
+            const container = document.getElementById('newsContainer');
+
+            if (state.highlightEnabled) {
+                container.classList.remove('highlights-off');
+                btn.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 transition';
+                btn.innerHTML = `<i data-lucide="highlighter" class="w-3.5 h-3.5 text-amber-600"></i><span>重點標示：開</span>`;
+            } else {
+                container.classList.add('highlights-off');
+                btn.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-500 transition';
+                btn.innerHTML = `<i data-lucide="highlighter" class="w-3.5 h-3.5 text-slate-400"></i><span>重點標示：關</span>`;
+            }
+            lucide.createIcons();
+        }
+
+        function toggleCompactMode() {
+            state.compactMode = !state.compactMode;
+            const btn = document.getElementById('toggleCompactBtn');
+
+            if (state.compactMode) {
+                btn.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-300 bg-blue-50 text-blue-700 transition';
+                btn.innerHTML = `<i data-lucide="list" class="w-3.5 h-3.5 text-blue-600"></i><span>極速標題模式</span>`;
+            } else {
+                btn.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+                btn.innerHTML = `<i data-lucide="align-left" class="w-3.5 h-3.5 text-blue-600"></i><span>詳細摘要</span>`;
+            }
+            renderNews();
+        }
+
+        function toggleSave(id, event) {
+            event.stopPropagation();
+            const existingIdx = state.savedItems.findIndex(item => item.id === id);
+            if (existingIdx !== -1) {
+                state.savedItems.splice(existingIdx, 1);
+            } else {
+                const target = LIVE_NEWS_DATA.find(item => item.id === id);
+                if (target) state.savedItems.unshift(target);
+            }
+            localStorage.setItem('daily_news_saved_objects', JSON.stringify(state.savedItems));
+            updateSavedCount();
+            renderCategoryPills();
+            renderNews();
+        }
+
+        function updateSavedCount() {
+            document.getElementById('count-saved').textContent = state.savedItems.length;
+        }
+
+        // ==========================================
+        // 6. 渲染與高亮輸出
+        // ==========================================
+        function highlightText(text, keywords) {
+            if (!keywords || keywords.length === 0) return text;
+            let result = text;
+            const sortedKeywords = [...keywords].sort((a, b) => b.length - a.length);
+            
+            sortedKeywords.forEach(kw => {
+                const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp(`(${escaped})`, 'gi');
+                result = result.replace(regex, `<span class="kw-highlight">$1</span>`);
+            });
+            return result;
+        }
+
+        function getCategoryBadgeStyle(category) {
+            switch (category) {
+                case '港聞':
+                case '國際要聞':
+                    return 'bg-rose-50 text-rose-700 border-rose-200';
+                case '時事':
+                    return 'bg-blue-50 text-blue-700 border-blue-200';
+                case '娛樂':
+                    return 'bg-purple-50 text-purple-700 border-purple-200';
+                default:
+                    return 'bg-slate-100 text-slate-700 border-slate-200';
+            }
+        }
+
+        function renderNews() {
+            const container = document.getElementById('newsContainer');
+            const emptyState = document.getElementById('emptyState');
+            const statusSummary = document.getElementById('statusSummary');
+
+            const baseList = state.region === 'saved' 
+                ? state.savedItems 
+                : LIVE_NEWS_DATA.filter(item => item.region === state.region);
+
+            let filtered = baseList.filter(item => {
+                if (state.category !== '全部' && item.category !== state.category) return false;
+                if (state.searchQuery) {
+                    const matchTitle = item.title.toLowerCase().includes(state.searchQuery);
+                    const matchSummary = item.summary.toLowerCase().includes(state.searchQuery);
+                    const matchKw = item.keywords.some(k => k.toLowerCase().includes(state.searchQuery));
+                    if (!matchTitle && !matchSummary && !matchKw) return false;
+                }
+                return true;
+            });
+
+            const regionLabel = state.region === 'hk' ? '香港新聞' : (state.region === 'global' ? '全球新聞' : '已收藏新聞');
+            statusSummary.textContent = `${regionLabel} • 共 ${filtered.length} 則`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            container.innerHTML = filtered.map((item, index) => {
+                const isSaved = state.savedItems.some(s => s.id === item.id);
+                const badgeStyle = getCategoryBadgeStyle(item.category);
+                const highlightedTitle = highlightText(item.title, item.keywords);
+                const highlightedSummary = highlightText(item.summary, item.keywords);
+                const regionTag = state.region === 'saved' 
+                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${item.region === 'hk' ? '🇭🇰 香港' : '🌍 全球'}</span>` 
+                    : '';
+
+                return `
+                    <article onclick="${item.link ? `window.open('${item.link}', '_blank')` : ''}" class="news-card cursor-pointer bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm hover:shadow-md">
+                        <!-- 卡片頂部標籤列 -->
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${badgeStyle}">
+                                    ${item.category}
+                                </span>
+                                ${regionTag}
+                                <span class="text-[11px] text-slate-400 font-medium">• ${item.source}</span>
+                                <span class="text-[11px] text-slate-400">• ${item.time}</span>
+                            </div>
+
+                            <!-- 收藏按鈕 -->
+                            <button onclick="toggleSave('${item.id}', event)" 
+                                class="p-1.5 rounded-lg transition ${isSaved ? 'text-amber-500 bg-amber-50' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-100'}"
+                                title="${isSaved ? '取消收藏' : '收藏新聞'}">
+                                <i data-lucide="bookmark" class="w-4 h-4 ${isSaved ? 'fill-amber-500' : ''}"></i>
+                            </button>
+                        </div>
+
+                        <!-- 新聞標題 -->
+                        <h2 class="text-[15px] sm:text-base font-bold text-slate-900 leading-snug ${state.compactMode ? '' : 'mb-2'}">
+                            <span class="text-slate-400 font-normal text-xs mr-1">#${index + 1}</span>${highlightedTitle}
+                        </h2>
+
+                        <!-- 新聞簡短內容 (精簡模式下隱藏) -->
+                        ${!state.compactMode ? `
+                            <p class="text-xs sm:text-[13.5px] text-slate-600 leading-relaxed mb-3">
+                                ${highlightedSummary}
+                            </p>
+                            <!-- 底部關鍵字快速膠囊 -->
+                            ${item.keywords.length > 0 ? `
+                                <div class="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-100">
+                                    <span class="text-[10px] text-slate-400 font-medium mr-0.5">關鍵字：</span>
+                                    ${item.keywords.map(kw => `
+                                        <button onclick="event.stopPropagation(); quickSearchKeyword('${kw.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-slate-600 font-medium transition">
+                                            #${kw}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            ` : ''}
+                        ` : ''}
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function quickSearchKeyword(kw) {
+            const input = document.getElementById('searchInput');
+            input.value = kw;
+            handleSearch(kw);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openInstallModal() {
+            document.getElementById('installModal').classList.remove('hidden');
+        }
+
+        function closeInstallModal() {
+            document.getElementById('installModal').classList.add('hidden');
+        }
+    </script>
 </body>
 </html>
