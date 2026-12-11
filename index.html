@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>每日新聞速覽</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --sub: #64748b;
+      --primary: #2563eb;
+      --highlight: #fef08a;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--card); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); padding: 12px 16px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    h1 { font-size: 18px; font-weight: 700; }
+    .btn-group { display: flex; gap: 6px; }
+    button { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+    .tabs button { flex: 1; padding: 8px; font-size: 14px; }
+    .sub-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .sub-tabs button { white-space: nowrap; border-radius: 16px; padding: 4px 12px; }
+    .status { font-size: 11px; color: var(--sub); padding: 8px 16px 0; display: flex; justify-content: space-between; }
+    .container { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+    .card-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 6px; }
+    .badge { background: #eff6ff; color: var(--primary); padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+    .card-title { font-size: 15px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; }
+    .card-desc { font-size: 13px; color: #475569; line-height: 1.5; }
+    .hide-desc .card-desc { display: none; }
+    mark { background: var(--highlight); color: #000; padding: 0 2px; border-radius: 3px; font-weight: 600; }
+    .no-hl mark { background: transparent; font-weight: inherit; padding: 0; }
+    .loading { text-align: center; padding: 40px 20px; color: var(--sub); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-row">
+      <h1>📰 每日新聞速覽</h1>
+      <div class="btn-group">
+        <button id="hlBtn" class="active" onclick="toggleHighlight()">重點標示: 開</button>
+        <button id="modeBtn" onclick="toggleMode()">精簡標題</button>
+        <button onclick="loadAllNews()">🔄 更新</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button id="tab-hk" class="active" onclick="switchRegion('hk')">🇭🇰 香港新聞</button>
+      <button id="tab-global" onclick="switchRegion('global')">🌍 全球新聞 (不包港)</button>
+    </div>
+    <div class="sub-tabs" id="catTabs"></div>
+  </header>
+
+  <div class="status">
+    <span id="statusText">正在載入最新新聞...</span>
+    <span id="countText"></span>
+  </div>
+
+  <div class="container" id="newsList">
+    <div class="loading">正在即時抓取最新新聞資料，請稍候...</div>
+  </div>
+
+  <script>
+    const FEEDS = {
+      hk: [
+        { cat: '港聞', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml' },
+        { cat: '時事', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_cgreaterchina.xml' },
+        { cat: '財經', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_cfinance.xml' }
+      ],
+      global: [
+        { cat: '國際要聞', url: 'https://feeds.bbci.co.uk/news/world/rss.xml' },
+        { cat: '全球財經', url: 'https://feeds.bbci.co.uk/news/business/rss.xml' },
+        { cat: '全球娛樂', url: 'https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml' }
+      ]
+    };
+
+    const KEYWORDS = [
+      '港府', '特首', '立法會', '警方', '拘捕', '加息', '減息', '恒指', '樓市', '鐵路', '醫院', '人工智能', 'AI',
+      '美國', '中國', '日本', '英國', '歐盟', '聯儲局', '總統', '選舉', '關稅', '經濟', '科技', 'Trump', 'China',
+      'US', 'UK', 'AI', 'Fed', 'rate', 'election', 'war', 'economy', 'market', 'bank'
+    ];
+
+    let newsData = { hk: [], global: [] };
+    let currentRegion = 'hk';
+    let currentCat = '全部';
+    let highlightOn = true;
+    let compactMode = false;
+
+    function highlightText(text) {
+      if (!text) return '';
+      let escaped = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const numRegex = /(\d+(?:\.\d+)?(?:%|厘|億|萬|元|港元|美元|年|人|宗|場|次|km|million|billion))/gi;
+      escaped = escaped.replace(numRegex, '<mark>$1</mark>');
+      KEYWORDS.forEach(kw => {
+        const reg = new RegExp(`(${kw})`, 'gi');
+        escaped = escaped.replace(reg, '<mark>$1</mark>');
+      });
+      return escaped;
+    }
+
+    function cleanSummary(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html || '';
+      let txt = (tmp.textContent || tmp.innerText || '').trim();
+      return txt.length > 90 ? txt.slice(0, 90) + '...' : txt;
+    }
+
+    async function fetchFeed(feedObj, isGlobal) {
+      const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feedObj.url)}`;
+      try {
+        const res = await fetch(api);
+        const data = await res.json();
+        if (data.status !== 'ok') return [];
+        return data.items
+          .filter(item => {
+            if (!isGlobal) return true;
+            const combined = (item.title + ' ' + item.description).toLowerCase();
+            return !combined.includes('hong kong') && !combined.includes('香港');
+          })
+          .slice(0, 12)
+          .map(item => ({
+            cat: feedObj.cat,
+            title: item.title,
+            desc: cleanSummary(item.description),
+            time: item.pubDate ? item.pubDate.slice(5, 16) : '',
+            link: item.link
+          }));
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function loadAllNews() {
+      document.getElementById('statusText').textContent = '更新中...';
+      document.getElementById('newsList').innerHTML = '<div class="loading">正在即時抓取最新新聞...</div>';
+
+      const hkPromises = FEEDS.hk.map(f => fetchFeed(f, false));
+      const glPromises = FEEDS.global.map(f => fetchFeed(f, true));
+
+      const [hkRes, glRes] = await Promise.all([Promise.all(hkPromises), Promise.all(glPromises)]);
+      newsData.hk = hkRes.flat();
+      newsData.global = glRes.flat();
+
+      const now = new Date();
+      document.getElementById('statusText').textContent = `最後更新：${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+      renderSubTabs();
+      renderList();
+    }
+
+    function switchRegion(region) {
+      currentRegion = region;
+      currentCat = '全部';
+      document.getElementById('tab-hk').classList.toggle('active', region === 'hk');
+      document.getElementById('tab-global').classList.toggle('active', region === 'global');
+      renderSubTabs();
+      renderList();
+    }
+
+    function renderSubTabs() {
+      const cats = ['全部', ...FEEDS[currentRegion].map(f => f.cat)];
+      document.getElementById('catTabs').innerHTML = cats.map(c =>
+        `<button class="${c === currentCat ? 'active' : ''}" onclick="selectCat('${c}')">${c}</button>`
+      ).join('');
+    }
+
+    function selectCat(cat) {
+      currentCat = cat;
+      renderSubTabs();
+      renderList();
+    }
+
+    function toggleHighlight() {
+      highlightOn = !highlightOn;
+      const btn = document.getElementById('hlBtn');
+      btn.textContent = `重點標示: ${highlightOn ? '開' : '關'}`;
+      btn.classList.toggle('active', highlightOn);
+      document.body.classList.toggle('no-hl', !highlightOn);
+    }
+
+    function toggleMode() {
+      compactMode = !compactMode;
+      const btn = document.getElementById('modeBtn');
+      btn.textContent = compactMode ? '詳細摘要' : '精簡標題';
+      btn.classList.toggle('active', compactMode);
+      document.body.classList.toggle('hide-desc', compactMode);
+    }
+
+    function renderList() {
+      const list = newsData[currentRegion].filter(item => currentCat === '全部' || item.cat === currentCat);
+      document.getElementById('countText').textContent = `共 ${list.length} 則`;
+      if (list.length === 0) {
+        document.getElementById('newsList').innerHTML = '<div class="loading">暫時未能取得資料，請稍後按右上角「更新」。</div>';
+        return;
+      }
+      document.getElementById('newsList').innerHTML = list.map(item => `
+        <div class="card" onclick="window.open('${item.link}', '_blank')">
+          <div class="card-meta">
+            <span class="badge">${item.cat}</span>
+            <span>${item.time}</span>
+          </div>
+          <div class="card-title">${highlightText(item.title)}</div>
+          <div class="card-desc">${highlightText(item.desc)}</div>
+        </div>
+      `).join('');
+    }
+
+    loadAllNews();
+  </script>
+</body>
+</html>
